@@ -1,0 +1,42 @@
+# Corre los tests y los hacks de la Temporada 1 (reemplaza al Codespace).
+# El nivel 2 es C: se compila con gcc del runner.
+name: Temporada 1 - tests y hacks
+
+on:
+  push:
+    branches: [temporada-1]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  temporada-1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias
+        run: pip install -r requirements.txt
+      - name: Niveles Python (1, 3, 4, 5)
+        run: |
+          set -e
+          for L in 1 3 4 5; do
+            cd Season-1/Level-$L
+            rm -f level-4.db
+            echo "== Nivel $L: tests"; python tests.py
+            echo "== Nivel $L: hack";  python hack.py
+            echo "== Nivel $L: tests otra vez"; python tests.py
+            rm -f level-4.db
+            cd ../..
+          done
+      - name: Nivel 2 (C)
+        run: |
+          set -e
+          make -B Season-1/Level-2/tests && ./Season-1/Level-2/tests
+          make -B Season-1/Level-2/hack && ./Season-1/Level-2/hack | tee hack2.txt
+          grep -q "CONGRATULATIONS LEVEL 2 PASSED" hack2.txt

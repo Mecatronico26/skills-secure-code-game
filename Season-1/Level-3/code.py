@@ -13,6 +13,21 @@ def source():
     TaxPayer('foo', 'bar').get_prof_picture(request.args["input"])
 ### Unrelated to the exercise -- Ends here -- Please ignore
 
+BASE_DIR = os.path.dirname(os.path.realpath(__file__))
+
+
+def safe_path(path, base_dir=BASE_DIR):
+    """Devuelve la ruta real si queda dentro de base_dir; si no, None.
+
+    Se resuelve la ruta completa (realpath sigue '..' y enlaces) y se exige
+    que empiece por base_dir + separador: no alcanza con filtrar '/' o '..'.
+    """
+    full = os.path.realpath(os.path.join(base_dir, path))
+    if not full.startswith(base_dir + os.sep):
+        return None
+    return full
+
+
 class TaxPayer:
 
     def __init__(self, username, password):
@@ -25,15 +40,11 @@ class TaxPayer:
     def get_prof_picture(self, path=None):
         # setting a profile picture is optional
         if not path:
-            pass
-
-        # defends against path traversal attacks
-        if path.startswith('/') or path.startswith('..'):
             return None
 
-        # builds path
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        prof_picture_path = os.path.normpath(os.path.join(base_dir, path))
+        prof_picture_path = safe_path(path)
+        if prof_picture_path is None:
+            return None
 
         with open(prof_picture_path, 'rb') as pic:
             picture = bytearray(pic.read())
@@ -48,8 +59,12 @@ class TaxPayer:
         if not path:
             raise Exception("Error: Tax form is required for all users")
 
-        with open(path, 'rb') as form:
+        tax_form_path = safe_path(path)
+        if tax_form_path is None:
+            return None
+
+        with open(tax_form_path, 'rb') as form:
             tax_data = bytearray(form.read())
 
         # assume that tax data is returned on screen after this
-        return path
+        return tax_form_path
