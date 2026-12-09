@@ -34,6 +34,20 @@ def clean_symbol(stock_symbol):
     m = SYMBOL_RE.match(str(stock_symbol))
     return m.group(0) if m else ''
 
+# Consultas permitidas en los metodos 4 y 5: plantilla fija -> SQL preparado.
+ALLOWED_QUERIES = {
+    "SELECT price FROM stocks WHERE symbol = ": "SELECT price FROM stocks WHERE symbol = ?",
+    "SELECT * FROM stocks WHERE symbol = ": "SELECT * FROM stocks WHERE symbol = ?",
+}
+ALLOWED_RE = re.compile(r"^(SELECT (?:price|\*) FROM stocks WHERE symbol = )'([A-Z0-9.]{1,10})'$")
+
+def run_allowed_query(cur, query):
+    """Ejecuta la consulta solo si coincide con una plantilla permitida."""
+    m = ALLOWED_RE.match(query.strip())
+    if not m:
+        raise sqlite3.Error("query not allowed")
+    cur.execute(ALLOWED_QUERIES[m.group(1)], (m.group(2),))
+
 class Connect(object):
 
     # helper function creating database with the connection
@@ -213,8 +227,7 @@ class DB_CRUD_ops(object):
             res = "[METHOD EXECUTED] exec_multi_query\n"
             for query in filter(None, query.split(';')):
                 res += "[QUERY]" + query + "\n"
-                query = query.strip()
-                cur.execute(query)
+                run_allowed_query(cur, query)
                 db_con.commit()
 
                 query_outcome = cur.fetchall()
@@ -248,7 +261,7 @@ class DB_CRUD_ops(object):
                 # no se ejecutan scripts arbitrarios del usuario
                 pass
             else:
-                cur.execute(query)
+                run_allowed_query(cur, query)
                 db_con.commit()
                 query_outcome = cur.fetchall()
                 for result in query_outcome:
