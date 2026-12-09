@@ -80,7 +80,11 @@ bool update_setting(int user_id, const char *index, const char *value) {
         return false;
 
     v = strtol(value, &endptr, 10);
-    if (*endptr || i >= SETTINGS_COUNT)
+    // Se rechaza tambien el indice negativo: sin este control, setting[-7]
+    // escribe fuera del arreglo y pisa isAdmin (escalada de privilegios).
+    if (*endptr || i < 0 || i >= SETTINGS_COUNT)
+        return false;
+    if (accounts[user_id] == NULL)
         return false;
     accounts[user_id]->setting[i] = v;
     return true;
